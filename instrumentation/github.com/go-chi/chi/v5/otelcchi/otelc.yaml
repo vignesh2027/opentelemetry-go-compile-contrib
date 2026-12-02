@@ -1,0 +1,19 @@
+version: "v1.2.0"
+
+# chi matches routes inside (*Mux).routeHTTP and records each matched pattern
+# on the request's chi.Context, one per router. A mounted sub-router runs its
+# own routeHTTP inside the outer one, so the full pattern is only known once
+# the outermost call returns. The net/http server span already exists by then,
+# so the after hook only enriches it. v5.0.8 is the first release whose
+# RoutePattern() trims the trailing slash of a sub-router root.
+chi_mux_route_http_hook:
+  target: github.com/go-chi/chi/v5
+  version: v5.0.8
+  where:
+    func: routeHTTP
+    recv: "*Mux"
+  do:
+    - inject_hooks:
+        before: BeforeRouteHTTP
+        after: AfterRouteHTTP
+        path: "go.opentelemetry.io/otelc-contrib/instrumentation/github.com/go-chi/chi/v5/otelcchi"

@@ -1,0 +1,42 @@
+groups:
+  # ---------------------------------------------------------------------------
+  # go-chi/chi/v5 instrumentation emission contract.
+  #
+  # Source of truth for this file:
+  #   instrumentation/github.com/go-chi/chi/v5/otelcchi/hook.go
+  #   (BeforeRouteHTTP / AfterRouteHTTP)
+  #
+  # The chi instrumentation creates no spans and records no metrics of its own.
+  # A chi application is served through `net/http`, so the server span already
+  # exists by the time chi's router runs (see `groups/http.yaml` for the
+  # `net/http` contract). The span cannot be named after the route when it is
+  # created, because chi matches the route afterwards. This instrumentation
+  # enriches that existing span once, after the outermost chi router has
+  # returned, when every router the request passed through has recorded the
+  # pattern it matched:
+  #
+  #   - it renames the span from `<METHOD>` to `<METHOD> <route pattern>`
+  #   - it sets `http.route` to the full route pattern as chi reports it, for
+  #     example `/api/v1/users/{id}`. A route in a mounted or nested router
+  #     carries the patterns of every parent router, the pattern is kept as
+  #     registered (`/users/{id:[0-9]+}`), and a wildcard route keeps its
+  #     trailing `*` (`/files/*`).
+  #
+  # Nothing is set when no route matches (a 404), when the method is not
+  # allowed (a 405), when a mounted router finds no route (the mount point such
+  # as `/api/*` is not reported), when the span is not recording, or when the
+  # instrumentation is disabled. The hook does not change span status or record
+  # errors, and it does not set the `http.route` attribute of the `net/http`
+  # server metrics. Span status and the name are span fields rather than
+  # attributes, so `http.route` below is the instrumentation's whole attribute
+  # surface. It is a standard upstream attribute, referenced with `ref:`.
+  # ---------------------------------------------------------------------------
+
+  - id: registry.otelc.chi
+    type: attribute_group
+    display_name: otelc chi attributes
+    brief: >
+      Attributes the go-chi/chi instrumentation adds to the enclosing `net/http` server span once chi's routers have matched
+      a route.
+    attributes:
+      - ref: http.route
